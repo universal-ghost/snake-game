@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<title>🐍 بازی مار مدرن</title>
+<!-- Ionicons 7 -->
+<script type="module" src="https://cdn.jsdelivr.net/npm/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+<script nomodule src="https://cdn.jsdelivr.net/npm/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+<style>
+body {
+    margin:0;
+    background:linear-gradient(135deg,#0f0f0f,#1a1a40);
+    color:#fff;
+    font-family:"Tahoma",sans-serif;
+    text-align:center;
+}
+h1{
+    margin:15px 0;
+    font-size:28px;
+    text-shadow:0 0 10px lime;
+}
+canvas{
+    background:#111;
+    display:block;
+    margin:15px auto;
+    border:3px solid lime;
+    border-radius:12px;
+    box-shadow:0 0 20px rgba(0,255,0,0.5);
+}
+#score{
+    font-size:22px;
+    margin:10px;
+}
+.btn{
+    background:linear-gradient(90deg,#00ff99,#33ccff);
+    border:none;
+    padding:12px 25px;
+    margin:8px;
+    font-size:18px;
+    border-radius:30px;
+    cursor:pointer;
+    color:#000;
+    font-weight:bold;
+    transition:0.3s;
+    box-shadow:0 0 10px rgba(0,255,0,0.5);
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+}
+.btn:hover:not(:disabled){
+    transform:scale(1.1);
+    box-shadow:0 0 25px cyan,0 0 40px lime;
+    background:linear-gradient(90deg,#33ccff,#00ff99);
+}
+.btn:disabled{
+    opacity:0.6;
+    cursor: not-allowed;
+}
+ion-icon {
+    font-size:20px;
+}
+#gameOver{
+    position:fixed;
+    top:0; left:0;
+    width:100%; height:100%;
+    background:rgba(0,0,0,0.8);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    color:#fff;
+    font-size:24px;
+    z-index:100;
+}
+#gameOver.show{
+    display:flex;
+}
+</style>
+</head>
+<body>
+<h1>🐍 بازی مار مدرن</h1>
+<div id="score">امتیاز: 0</div>
+<canvas id="game" width="600" height="600"></canvas>
+<br>
+
+<!-- دکمه شروع -->
+<button id="startBtn" class="btn" onclick="startGame()">
+    <ion-icon name="play-outline"></ion-icon> شروع بازی
+</button>
+
+<div id="gameOver">
+<p id="finalScore"></p>
+<!-- دکمه ری‌استارت -->
+<button id="restartBtn" class="btn" onclick="restartGame()">
+    <ion-icon name="refresh-outline"></ion-icon> ری‌استارت
+</button>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const box=20;
+let snake, food, score, d, game;
+
+// تولید غذاهای ویژه
+function randomFood(){
+    let r=Math.random(), type="normal";
+    if(r<0.15) type="diamond";
+    else if(r<0.45) type="star";
+    return {x:Math.floor(Math.random()*29+1)*box, y:Math.floor(Math.random()*29+1)*box, type:type};
+}
+
+// شروع اولیه بازی
+function initGame(){
+    snake=[{x:9*box,y:10*box}];
+    food=randomFood();
+    score=0; d=null;
+    document.getElementById("gameOver").classList.remove("show");
+    document.getElementById("score").innerText="امتیاز: "+score;
+}
+
+// کنترل جهت حرکت مار
+document.addEventListener("keydown", direction);
+function direction(e){
+    if(e.keyCode==37 && d!="RIGHT") d="LEFT";
+    else if(e.keyCode==38 && d!="DOWN") d="UP";
+    else if(e.keyCode==39 && d!="LEFT") d="RIGHT";
+    else if(e.keyCode==40 && d!="UP") d="DOWN";
+}
+
+// رسم ستاره
+function drawStar(cx,cy,r,color){
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    for(let i=0;i<5;i++){
+        ctx.lineTo(cx + r*Math.cos((18+i*72)*Math.PI/180), cy - r*Math.sin((18+i*72)*Math.PI/180));
+        ctx.lineTo(cx + r/2*Math.cos((54+i*72)*Math.PI/180), cy - r/2*Math.sin((54+i*72)*Math.PI/180));
+    }
+    ctx.closePath(); ctx.fill();
+}
+
+// رسم الماس
+function drawDiamond(cx,cy,r,color){
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy-r); ctx.lineTo(cx+r,cy);
+    ctx.lineTo(cx,cy+r); ctx.lineTo(cx-r,cy); ctx.closePath(); ctx.fill();
+}
+
+// رسم و حرکت مار و غذا
+function draw(){
+    ctx.fillStyle="#111";
+    ctx.fillRect(0,0,600,600);
+
+    // مار
+    for(let i=0;i<snake.length;i++){
+        let gradient=ctx.createLinearGradient(0,0,600,600);
+        gradient.addColorStop(0,"lime"); gradient.addColorStop(1,"green");
+        ctx.fillStyle=(i==0)?"yellow":gradient;
+        ctx.fillRect(snake[i].x,snake[i].y,box,box);
+        ctx.strokeStyle="black"; ctx.strokeRect(snake[i].x,snake[i].y,box,box);
+    }
+
+    // غذا
+    if(food.type==="normal"){
+        ctx.fillStyle="red"; ctx.beginPath();
+        ctx.arc(food.x+10,food.y+10,10,0,Math.PI*2); ctx.fill();
+    } else if(food.type==="star") drawStar(food.x+10,food.y+10,10,"gold");
+    else if(food.type==="diamond") drawDiamond(food.x+10,food.y+10,10,"cyan");
+
+    // حرکت مار
+    let snakeX=snake[0].x, snakeY=snake[0].y;
+    if(d=="LEFT") snakeX-=box;
+    if(d=="UP") snakeY-=box;
+    if(d=="RIGHT") snakeX+=box;
+    if(d=="DOWN") snakeY+=box;
+
+    // خوردن غذا
+    if(snakeX==food.x && snakeY==food.y){
+        if(food.type==="normal") score+=1;
+        else if(food.type==="star") score+=3;
+        else if(food.type==="diamond") score+=5;
+        food=randomFood();
+    } else snake.pop();
+
+    let newHead={x:snakeX,y:snakeY};
+    if(snakeX<0||snakeY<0||snakeX>=600||snakeY>=600||collision(newHead,snake)){
+        clearInterval(game);
+        showGameOver();
+    }
+
+    snake.unshift(newHead);
+    document.getElementById("score").innerText="امتیاز: "+score;
+}
+
+// بررسی برخورد مار با خودش
+function collision(head,array){ return array.some(s=>head.x==s.x && head.y==s.y); }
+
+// شروع بازی از دکمه شروع
+function startGame() {
+    initGame();
+    clearInterval(game);
+    game=setInterval(draw,100);
+
+    // غیرفعال کردن دکمه شروع تا پایان بازی
+    document.getElementById("startBtn").disabled = true;
+}
+
+// ری‌استارت از صفحه Game Over
+function restartGame() {
+    document.getElementById("gameOver").classList.remove("show");
+    initGame();
+    clearInterval(game);
+    game=setInterval(draw,100);
+    // دکمه شروع همچنان غیرفعال باقی می‌ماند
+}
+
+// نمایش صفحه پایان بازی
+function showGameOver(){
+    document.getElementById("finalScore").innerText="بازی تمام شد! امتیاز شما: "+score;
+    document.getElementById("gameOver").classList.add("show");
+
+    // فعال کردن دوباره دکمه شروع برای بازی جدید
+    document.getElementById("startBtn").disabled = false;
+}
+</script>
+</body>
+</html>
